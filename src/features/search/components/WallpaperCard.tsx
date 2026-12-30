@@ -4,6 +4,7 @@ import { ProxiedImage } from "@/components/proxied-image";
 
 type WallpaperCardProps = {
   wallpaper: SearchWallpaper;
+  onFavorite?: () => void;
   onDownload?: (favorite: boolean) => void;
   onPreview: () => void;
   onToggleSelection?: (checked: boolean) => void;
@@ -15,6 +16,7 @@ type WallpaperCardProps = {
 export function WallpaperCard({
   wallpaper,
   onDownload,
+  onFavorite,
   onPreview,
   onToggleSelection,
   isDownloading,
@@ -66,10 +68,10 @@ export function WallpaperCard({
         {onDownload && (
           <div className="wh-actions">
             <button
-              aria-label={`Download and favorite wallpaper ${id}`}
-              title="Download and add to Gallery favorites"
+              aria-label={onFavorite ? `Favorite wallpaper ${id}` : `Download and favorite wallpaper ${id}`}
+              title={onFavorite ? "Add to Gallery favorites" : "Download and add to Gallery favorites"}
               disabled={isDownloading}
-              onClick={() => onDownload(true)}
+              onClick={onFavorite ?? (() => onDownload(true))}
             >
               <Heart />
             </button>

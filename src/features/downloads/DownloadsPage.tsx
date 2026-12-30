@@ -237,6 +237,7 @@ function QueueWorkspace({ queue }: { queue: NonNullable<ContextType<typeof Queue
         const task = await enqueue({
           wallpaperId: download.wallpaperId,
           imageUrl: download.sourceUrl,
+          ...(download.metadata && { metadata: download.metadata }),
           fileName: download.fileName,
           purity: download.purity,
           category: download.category,
@@ -307,6 +308,7 @@ function QueueWorkspace({ queue }: { queue: NonNullable<ContextType<typeof Queue
     }
 
     const description =
+      download.createdAt ? `仅移除 ${download.fileName} 的下载记录，已保存的文件和图库不受影响。` :
       download.status === "failed"
         ? `This removes the failed task record for ${download.fileName}.`
         : `This removes ${download.fileName} from disk, task history, and the local gallery archive.`

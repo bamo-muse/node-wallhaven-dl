@@ -10,6 +10,7 @@ const emptyDownloadingWallpaperIds = new Set<string>();
 
 type WallpaperGridProps = {
   wallpapers: SearchWallpaper[];
+  onFavorite?: (wallpaper: SearchWallpaper) => void;
   onDownload?: (wallpaper: SearchWallpaper, favorite: boolean) => void;
   onToggleSelection?: (wallpaperId: string, checked: boolean) => void;
   downloadingWallpaperIds?: ReadonlySet<string>;
@@ -20,6 +21,7 @@ type WallpaperGridProps = {
 export function WallpaperGrid({
   wallpapers,
   onDownload,
+  onFavorite,
   onToggleSelection,
   downloadingWallpaperIds = emptyDownloadingWallpaperIds,
   selectedWallpaperIds = emptyDownloadingWallpaperIds,
@@ -38,6 +40,7 @@ export function WallpaperGrid({
             isSelected={selectedWallpaperIds.has(wallpaper.id)}
             isSelectionDisabled={selectionDisabled}
             key={wallpaper.id}
+            onFavorite={onFavorite && (() => onFavorite(wallpaper))}
             onDownload={
               onDownload
                 ? (favorite) => {

@@ -1,3 +1,4 @@
+vi.mock("@/infrastructure/runtime", () => ({ isTauri: () => true }))
 import { setGalleryFavorite } from "@/application/gallery/gallery-service"
 vi.mock("@/application/gallery/gallery-service", () => ({ setGalleryFavorite: vi.fn() }))
 const { downloadWallpaper, writeClipboardText } = vi.hoisted(() => ({

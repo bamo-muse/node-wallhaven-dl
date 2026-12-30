@@ -218,6 +218,8 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
     : formState.errors.networkProxyAddress?.message;
   const isStorageReadOnly = storageUnavailableReason !== null;
   const isEditingDisabled = isLoading || formState.isSubmitting || loadError !== null || isStorageReadOnly;
+  const browserManaged = downloadDirectory?.managedByBrowser;
+  const directoryDisabled = isEditingDisabled || browserManaged;
   const isSaveDisabled =
     isLoading ||
     formState.isSubmitting ||
@@ -263,9 +265,11 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
   const settingsFooterMessage =
     storageUnavailableReason ??
     (isLoading ? "Loading saved configuration..." : "Settings affect future tasks immediately after save.");
-  const securitySummary = isStorageReadOnly
-    ? "Desktop settings storage is unavailable in this web preview; API key persistence is disabled until the app runs inside Tauri."
-    : "API key is masked in UI and persisted through the Tauri Store settings file.";
+  const securitySummary = browserManaged
+    ? "API Key 仅保存在当前浏览器的 localStorage，不会写入代码或桌面文件。"
+    : isStorageReadOnly
+      ? "Desktop settings storage is unavailable in this web preview; API key persistence is disabled until the app runs inside Tauri."
+      : "API key is masked in UI and persisted through the Tauri Store settings file.";
 
   const clearInlineFeedback = () => {
     setSaveFeedback(null);
@@ -661,6 +665,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
               </section>
               <section aria-labelledby="download-directory-heading">
                 <h2 id="download-directory-heading">Download Directory</h2>
+                {browserManaged && <p>目录设置仅桌面端可用，文件由浏览器保存。</p>}
                 <label htmlFor="customDownloadDirectoryPath">Download path</label>
                 <div className="flex flex-wrap gap-2">
                   <input
@@ -668,13 +673,13 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                     className="wh-control flex-[1_1_192px]"
                     aria-invalid={!!directoryError}
                     id="customDownloadDirectoryPath"
-                    placeholder="App default directory"
+                    placeholder={browserManaged ? "浏览器下载目录" : "App default directory"}
                     spellCheck={false}
-                    disabled={isEditingDisabled}
+                    disabled={directoryDisabled}
                     {...register("customDownloadDirectoryPath", { onChange: clearInlineFeedback })}
                   />
                   <Button
-                    disabled={isEditingDisabled || isChoosingDirectory}
+                    disabled={directoryDisabled || isChoosingDirectory}
                     onClick={handleChooseDirectory}
                     type="button"
                     variant="outline"
@@ -690,7 +695,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                 )}
                 <Button
                   size="sm"
-                  disabled={isEditingDisabled || !hasCustomDirectoryOverride}
+                  disabled={directoryDisabled || !hasCustomDirectoryOverride}
                   onClick={() => {
                     setValue("customDownloadDirectoryPath", "", { shouldDirty: true, shouldTouch: true });
                     clearInlineFeedback();
@@ -711,7 +716,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                         aria-pressed={values.networkProxyScheme === option.value}
                         className="px-2"
                         key={option.value}
-                        disabled={isEditingDisabled}
+                        disabled={directoryDisabled}
                         onClick={() => {
                           setValue("networkProxyScheme", option.value, {
                             shouldDirty: true,
@@ -732,7 +737,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                     className="wh-control flex-[1_1_160px]"
                     placeholder="127.0.0.1:7897"
                     spellCheck={false}
-                    disabled={isEditingDisabled}
+                    disabled={directoryDisabled}
                     {...register("networkProxyAddress", { onChange: clearInlineFeedback })}
                   />
                   <Button
@@ -751,7 +756,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                 >
                   {proxyAddressError ??
                     proxyStatus?.message ??
-                    "Leave the address empty for a direct connection."}
+                    (browserManaged ? "自定义代理仅桌面端可用，可测试当前网络连接。" : "Leave the address empty for a direct connection.")}
                 </p>
               </section>
               <section aria-labelledby="advanced-heading">
@@ -767,7 +772,7 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
                   }
                 />
                 <Button
-                  disabled={isResettingCacheEstimate || isEditingDisabled || !canResetCacheEstimate}
+                  disabled={isResettingCacheEstimate || directoryDisabled || !canResetCacheEstimate}
                   onClick={resetCacheEstimate}
                   type="button"
                   variant="outline"
@@ -780,7 +785,14 @@ export function SettingsPage({ active = true, appearance }: { active?: boolean; 
               aria-label="Effective destination"
               className="app-panel min-w-0 space-y-4 p-4 xl:sticky xl:top-0"
             >
-              {effectiveDestination ? (
+              {browserManaged ? (
+                <>
+                  <h2 className="text-base font-semibold">浏览器本地设置</h2>
+                  <p>API Key 仅保存在此浏览器的 localStorage。搜索和验证时会随请求发给 Wallhaven。</p>
+                  <p>无需 API Key 即可搜索 SFW。搜索 NSFW 需要有效的 API Key。</p>
+                  <p>下载目录和保存提示由浏览器管理。</p>
+                </>
+              ) : effectiveDestination ? (
                 <>
                   <h2 className="text-base font-semibold">Effective destination</h2>
                   <code className="block wrap-anywhere">{effectiveDestination.effectiveDirectoryPath}</code>

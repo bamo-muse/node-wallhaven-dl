@@ -99,6 +99,7 @@ function getTaskDetailLabel(download: DownloadListItem): string {
     case "running":
       return download.downloadedBytes > 0 ? "Byte progress" : "Connecting";
     case "succeeded":
+      if (download.createdAt) return "已交给浏览器保存";
       return download.absolutePath ? "Ready to open" : "Path unavailable";
     case "skipped_existing":
       return download.absolutePath ? "Already saved" : "Path unavailable";
@@ -165,6 +166,7 @@ function getCopyActionLabel(download: DownloadListItem): string {
 }
 
 function getPreviewSrc(download: DownloadListItem): string | null {
+  if (download.metadata) return download.metadata.thumbnailUrl;
   if (!download.absolutePath || (download.status !== "succeeded" && download.status !== "skipped_existing")) {
     return null;
   }
@@ -224,8 +226,10 @@ export function DownloadTaskCard({
           </h2>
           <span className={statusTextClasses[download.status]}>{formatStatus(download.status)}</span>
         </div>
-        <div className="flex gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
           <span>#{download.wallpaperId}</span>
+          {download.metadata && <span>{download.metadata.resolution} · {formatBytes(download.metadata.totalBytes)}</span>}
+          {download.createdAt && <time dateTime={download.createdAt}>{new Date(download.createdAt).toLocaleString()}</time>}
           <span className="truncate" title={download.absolutePath ?? download.relativeFilePath}>
             {download.relativeFilePath}
           </span>
@@ -251,7 +255,12 @@ export function DownloadTaskCard({
         </div>
       </div>
       <div className="col-span-2 flex justify-end gap-2 sm:col-span-1">
-        <button
+        {download.createdAt && download.sourceUrl && (
+          <a href={download.sourceUrl} target="_blank" rel="noreferrer" className="wh-chip">
+            <ExternalLink />打开原图
+          </a>
+        )}
+        {(!download.createdAt || download.status === "failed") && <button
           title={primaryAction.label}
           aria-label={primaryAction.label}
           className="wh-icon-button h-8 w-8"
@@ -260,8 +269,8 @@ export function DownloadTaskCard({
           type="button"
         >
           {primaryAction.icon}
-        </button>
-        <button
+        </button>}
+        {!download.createdAt && <button
           title={getCopyActionLabel(download)}
           aria-label={getCopyActionLabel(download)}
           className="wh-icon-button h-8 w-8"
@@ -270,7 +279,7 @@ export function DownloadTaskCard({
           type="button"
         >
           <Copy className="h-4 w-4" />
-        </button>
+        </button>}
         <button
           title="Delete task"
           aria-label={`Delete task ${download.id}`}

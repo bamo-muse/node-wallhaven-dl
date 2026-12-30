@@ -45,6 +45,7 @@ function matchesLocalQuery(item: GalleryGridItem, query: string): boolean {
     item.fileName,
     item.wallpaperId,
     item.relativeFilePath,
+    item.metadata?.resolution ?? "",
     ...item.tags,
     item.createdAt,
     item.sourceUrl,
@@ -152,6 +153,7 @@ function matchesTermBucket(item: GalleryGridItem, terms: string[]): boolean {
   const searchableText = [
     item.fileName,
     item.relativeFilePath,
+    item.metadata?.resolution ?? "",
     item.sourceUrl,
     item.category ?? "",
     item.purity ?? "",
@@ -324,7 +326,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
     () =>
       gallery?.items.map((item) => ({
         ...item,
-        assetUrl: convertFileSrc(item.absolutePath),
+        assetUrl: item.absolutePath ? convertFileSrc(item.absolutePath) : item.sourceUrl,
       })) ?? [],
     [gallery],
   )
@@ -490,7 +492,8 @@ export function GalleryPage({ active }: { active?: boolean }) {
         wallpaperId: item.wallpaperId,
         isFavorite,
       })
-      updateGalleryItem(updatedItem)
+      if (!isFavorite && updatedItem.downloaded === false) removeGalleryItem(item.wallpaperId)
+      else updateGalleryItem(updatedItem)
       showToast(isFavorite ? "Added to favorites" : "Removed from favorites", item.fileName)
     } catch (error) {
       showToast("Favorite failed", getErrorMessage(error, "Unable to update favorite."), "error")
@@ -523,8 +526,8 @@ export function GalleryPage({ active }: { active?: boolean }) {
 
   const handleCopyPath = async (item: GalleryGridItem) => {
     try {
-      await writeClipboardText(item.absolutePath)
-      showToast("Path copied", item.absolutePath)
+      await writeClipboardText(item.absolutePath || item.sourceUrl)
+      showToast(item.absolutePath ? "Path copied" : "Link copied", item.absolutePath || item.sourceUrl)
     } catch (error) {
       showToast("Copy failed", getErrorMessage(error, "Clipboard is unavailable."), "error")
     }
@@ -538,6 +541,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
       const task = await downloadWallpaperInService({
         wallpaperId: item.wallpaperId,
         imageUrl: getGalleryDownloadImageUrl(item),
+        ...(item.metadata && { metadata: item.metadata }),
         fileName: item.fileName,
         purity: item.purity ?? undefined,
         category: item.category ?? undefined,
@@ -585,7 +589,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
   const handleDeleteItem = (item: GalleryGridItem) => {
     setConfirm({
       title: "Delete wallpaper?",
-      description: `This removes ${item.fileName} from disk and the local gallery archive.`,
+      description: item.absolutePath ? `This removes ${item.fileName} from disk and the local gallery archive.` : `仅从图库移除 ${item.fileName}，已保存的文件不受影响。`,
       confirmLabel: "Delete wallpaper",
       onConfirm: () => {
         void deleteItem(item)
@@ -727,7 +731,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
             <LocalImage
               alt={`Selected wallpaper ${selectedItem.wallpaperId}`}
               className="wh-thumbnail max-h-48 w-full object-cover"
-              src={selectedItem.assetUrl}
+              src={selectedItem.metadata?.thumbnailUrl ?? selectedItem.assetUrl}
             />
             <div className="space-y-1">
               <h2 title={selectedItem.fileName} className="truncate font-medium">
@@ -737,8 +741,8 @@ export function GalleryPage({ active }: { active?: boolean }) {
                 Local asset · {(selectedItem.purity ?? "sfw").toUpperCase()} ·{" "}
                 {selectedItem.category ?? "general"}
               </p>
-              <p className="truncate text-xs" title={selectedItem.relativeFilePath}>
-                {selectedItem.relativeFilePath}
+              <p className="truncate text-xs" title={selectedItem.metadata?.resolution ?? selectedItem.relativeFilePath}>
+                {selectedItem.metadata?.resolution ?? selectedItem.relativeFilePath}
               </p>
               <button
                 title={selectedItem.absolutePath}
@@ -746,7 +750,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
                 disabled={!canUseNativeShell || !!pendingAction}
                 onClick={() => handleRevealItem(selectedItem)}
               >
-                {galleryPathLabel}
+                {selectedItem.absolutePath ? galleryPathLabel : "浏览器本地图库"}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -813,7 +817,7 @@ export function GalleryPage({ active }: { active?: boolean }) {
               </a>
               <Button variant="ghost" size="sm" onClick={() => handleCopyPath(selectedItem)}>
                 <Copy />
-                Copy path
+                {selectedItem.absolutePath ? "Copy path" : "Copy link"}
               </Button>
               <Button
                 variant="ghost"

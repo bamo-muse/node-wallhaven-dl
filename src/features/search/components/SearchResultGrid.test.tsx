@@ -1,3 +1,4 @@
+vi.mock("@/infrastructure/runtime", () => ({ isTauri: () => true }))
 vi.mock("yet-another-react-lightbox", () => ({
   default: ({ open, index, slides }: { open: boolean; index: number; slides: Array<{ src: string }> }) =>
     open ? <div data-testid="lightbox">{slides[index]?.src}</div> : null,

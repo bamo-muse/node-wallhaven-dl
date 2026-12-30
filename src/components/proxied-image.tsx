@@ -1,7 +1,7 @@
 import type { ImgHTMLAttributes, SyntheticEvent } from "react"
 import { useEffect, useState } from "react"
 
-import { loadRemoteImageObjectUrl } from "@/infrastructure/tauri/media-repository"
+import { media } from "@/infrastructure/repositories"
 
 type ProxiedImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string
@@ -20,12 +20,12 @@ export function ProxiedImage({ src, alt, onError, onLoad, ...props }: ProxiedIma
 
     setResolvedSrc(imagePlaceholderSrc)
     setLoadState("loading")
-    loadRemoteImageObjectUrl(src)
+    media.loadRemoteImageObjectUrl(src)
       .then((nextObjectUrl) => {
         objectUrl = nextObjectUrl
         if (isActive) {
           setResolvedSrc(nextObjectUrl)
-        } else {
+        } else if (nextObjectUrl.startsWith("blob:")) {
           URL.revokeObjectURL(nextObjectUrl)
         }
       })
@@ -38,7 +38,7 @@ export function ProxiedImage({ src, alt, onError, onLoad, ...props }: ProxiedIma
 
     return () => {
       isActive = false
-      if (objectUrl) {
+      if (objectUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(objectUrl)
       }
     }

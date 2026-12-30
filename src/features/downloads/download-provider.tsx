@@ -9,10 +9,7 @@ import {
 } from "@/application/downloads/downloads-service"
 import type { DownloadListItem, DownloadWallpaperInput } from "@/application/downloads/downloads.types"
 import { useUiShellStore } from "@/features/shell/ui-shell-store"
-import {
-  listenForDownloadProgressEvents,
-  listenForDownloadStatusEvents,
-} from "@/infrastructure/tauri/download-events"
+import { downloadEvents } from "@/infrastructure/repositories"
 
 type LiveEventTone = "info" | "ok" | "bad"
 
@@ -98,7 +95,7 @@ function useQueueState() {
         let nextUnlistenProgress: (() => void) | undefined
 
         try {
-          nextUnlistenStatus = await listenForDownloadStatusEvents((event) => {
+          nextUnlistenStatus = await downloadEvents.listenForDownloadStatusEvents((event) => {
             if (!isActive) {
               return
             }
@@ -138,7 +135,7 @@ function useQueueState() {
           return
         }
         try {
-          nextUnlistenProgress = await listenForDownloadProgressEvents((event) => {
+          nextUnlistenProgress = await downloadEvents.listenForDownloadProgressEvents((event) => {
             if (!isActive) {
               return
             }

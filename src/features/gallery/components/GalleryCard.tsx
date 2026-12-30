@@ -37,7 +37,7 @@ export function GalleryCard({
         onClick={onPreview}
         title="Preview"
       >
-        <LocalImage alt={`Wallpaper ${wallpaperId}, ${fileName}`} loading="lazy" src={assetUrl} />
+        <LocalImage alt={`Wallpaper ${wallpaperId}, ${fileName}`} loading="lazy" src={item.metadata?.thumbnailUrl ?? assetUrl} />
         <Maximize2 className="wh-expand" />
       </button>
       <div className="wh-overlay">

@@ -2,6 +2,13 @@ import { RotateCcw } from "lucide-react";
 import type { UseFormRegister } from "react-hook-form";
 import type { SearchPageFormValues } from "../search-page-session";
 
+import { searchOptions } from "@/infrastructure/repositories";
+
+const sortLabels = {
+  date_added: "Date added", toplist: "Toplist", relevance: "Relevance",
+  views: "Views", favorites: "Favorites", random: "Random",
+};
+
 type Props = {
   register: UseFormRegister<SearchPageFormValues>;
   toplist: boolean;
@@ -39,8 +46,7 @@ export function SearchFilters({ register, toplist, onToplist, onReset, open }: P
       <label>
         Sorting
         <select className="wh-control" form="wallpaper-search" {...register("sorting")}>
-          <option value="date_added">Date added</option>
-          <option value="toplist">Toplist</option>
+          {searchOptions.sorts.map(sort => <option key={sort} value={sort}>{sortLabels[sort]}</option>)}
         </select>
       </label>
       {toplist && (
@@ -77,6 +83,19 @@ export function SearchFilters({ register, toplist, onToplist, onReset, open }: P
           <option value="portrait">Portrait</option>
         </select>
       </label>
+      {searchOptions.colors.length > 0 && (
+        <label>
+          Color
+          <select className="wh-control" form="wallpaper-search" {...register("colors")}>
+            <option value="">All</option>
+            {searchOptions.colors.map(color => (
+              <option key={color} value={color} style={{ backgroundColor: "#" + color, color: parseInt(color, 16) > 0xaaaaaa ? "#000" : "#fff" }}>
+                #{color}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="wh-number">
         Start page
         <input

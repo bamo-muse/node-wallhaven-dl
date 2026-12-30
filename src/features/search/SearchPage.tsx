@@ -19,10 +19,12 @@ import { useUiShellStore } from "@/features/shell/ui-shell-store";
 import { writeClipboardText } from "@/infrastructure/browser/clipboard";
 import {
   VALID_TOPLIST_RANGES,
+  SEARCH_SORTINGS,
   type WallhavenPurityFilter,
-  type WallhavenQueryFilters,
+  type SearchQuery,
 } from "@/domain/wallhaven/models";
 
+import { searchOptions } from "@/infrastructure/repositories";
 import { WallpaperGrid } from "./components/WallpaperGrid";
 import {
   getSearchPageSessionSnapshot,
@@ -35,7 +37,8 @@ const BULK_DOWNLOAD_CONCURRENCY = 4;
 const searchSchema = z.object({
   category: z.enum(["all", "general", "anime", "people", "ga", "gp"]),
   purityPreset: z.enum(["sfw", "sketchy", "nsfw", "ws", "wn", "sn", "all"]),
-  sorting: z.enum(["date_added", "toplist"]),
+  sorting: z.enum(SEARCH_SORTINGS),
+  colors: z.string().optional(),
   topRange: z.enum(VALID_TOPLIST_RANGES),
   resolution: z.enum(["all", "1920x1080", "2560x1440", "3840x2160"]),
   aspectRatio: z.enum(["all", "16x9", "16x10", "21x9", "4x3", "portrait"]),
@@ -84,12 +87,13 @@ function buildPurityFilter(purityPreset: SearchPageFormValues["purityPreset"]): 
   }
 }
 
-function buildSearchFilters(values: SearchPageFormValues): WallhavenQueryFilters {
+function buildSearchFilters(values: SearchPageFormValues): SearchQuery {
   const baseFilters = {
     categories: values.category,
     purity: buildPurityFilter(values.purityPreset),
     q: values.q.trim(),
     page: values.page,
+    ...(values.colors && { colors: values.colors }),
     ...(values.resolution === "all" ? {} : { atLeast: values.resolution }),
     ...(values.aspectRatio === "all" ? {} : { ratios: values.aspectRatio }),
   };
@@ -104,15 +108,15 @@ function buildSearchFilters(values: SearchPageFormValues): WallhavenQueryFilters
 
   return {
     ...baseFilters,
-    sorting: "date_added",
+    sorting: values.sorting,
   };
 }
 
-function buildFiltersForPage(filters: WallhavenQueryFilters, page: number): WallhavenQueryFilters {
+function buildFiltersForPage(filters: SearchQuery, page: number): SearchQuery {
   return {
     ...filters,
     page,
-  } as WallhavenQueryFilters;
+  } as SearchQuery;
 }
 
 function areFormValuesEqual(left: SearchPageFormValues | null, right: SearchPageFormValues | null): boolean {
@@ -124,6 +128,7 @@ function areFormValuesEqual(left: SearchPageFormValues | null, right: SearchPage
     left.category === right.category &&
     left.purityPreset === right.purityPreset &&
     left.sorting === right.sorting &&
+    left.colors === right.colors &&
     left.topRange === right.topRange &&
     left.resolution === right.resolution &&
     left.aspectRatio === right.aspectRatio &&
@@ -192,6 +197,7 @@ function buildDownloadFileName(wallpaper: SearchWallpaper): string {
 function buildWallpaperDownloadRequest(wallpaper: SearchWallpaper) {
   return {
     wallpaperId: wallpaper.id,
+    ...(wallpaper.metadata && { metadata: wallpaper.metadata }),
     imageUrl: wallpaper.path,
     fileName: buildDownloadFileName(wallpaper),
     purity: wallpaper.purity,
@@ -262,6 +268,7 @@ function decrementDownloadActivity(
 
 const defaults: SearchPageFormValues = {
   category: "all",
+  colors: "",
   purityPreset: "sfw",
   sorting: "date_added",
   topRange: "1M",
@@ -301,7 +308,7 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
       tone: feedback.tone,
     });
   const [downloadActivityCounts, setDownloadActivityCounts] = useState<DownloadActivityCounts>({});
-  const [activeFilters, setActiveFilters] = useState<WallhavenQueryFilters | null>(
+  const [activeFilters, setActiveFilters] = useState<SearchQuery | null>(
     restoredSearchState.activeFilters,
   );
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
@@ -418,6 +425,7 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
     }
   };
 
+  const pageSeed = useRef<string | undefined>(undefined);
   const submit = handleSubmit(
     async (values) => {
       const container = page.current?.closest("main");
@@ -429,7 +437,10 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
 
       try {
         const filters = buildSearchFilters(values);
+        if (filters.sorting === "random" && pageSeed.current) filters.seed = pageSeed.current;
+        pageSeed.current = undefined;
         const nextResult = await searchWallpapersInService(filters);
+        if (filters.sorting === "random" && nextResult.meta.seed) filters.seed = nextResult.meta.seed;
         setResult(nextResult);
         setActiveFilters(filters);
       } catch (error) {
@@ -464,6 +475,20 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
     }
 
     setSelectedSearchIds(selectedSearchIds.filter((selectedId) => selectedId !== wallpaperId));
+  };
+
+  const onFavorite = async (wallpaper: SearchWallpaper) => {
+    try {
+      await setGalleryFavorite({
+        wallpaperId: wallpaper.id,
+        isFavorite: true,
+        wallpaper: buildWallpaperDownloadRequest(wallpaper),
+      });
+      useUiShellStore.getState().invalidateArchive();
+      setDownloadFeedback({ tone: "success", message: "Added to Gallery favorites." });
+    } catch (error) {
+      setDownloadFeedback({ tone: "error", message: getErrorMessage(error, "收藏失败，请重试。") });
+    }
   };
 
   const onDownload = async (wallpaper: SearchWallpaper, favorite: boolean) => {
@@ -724,6 +749,7 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
 
   const resetFilters = () => reset({ ...defaults, q: formValues.q });
   const goToPage = (next: number) => {
+    pageSeed.current = activeFilters?.seed;
     setValue("page", next);
     runSearch();
   };
@@ -822,6 +848,7 @@ export function SearchPage({ toolbar, filtersOpen = true, showFilters, onSearch 
           <WallpaperGrid
             downloadingWallpaperIds={downloadingWallpaperIdSet}
             onDownload={onDownload}
+            onFavorite={searchOptions.canFavoriteDirectly ? onFavorite : undefined}
             onToggleSelection={onToggleSelection}
             selectedWallpaperIds={selectedWallpaperSet}
             selectionDisabled={isSelectedDownloading}

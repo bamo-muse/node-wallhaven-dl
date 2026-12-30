@@ -1,3 +1,4 @@
+vi.mock("@/infrastructure/runtime", () => ({ isTauri: () => true }))
 import type { DownloadRecord } from "@/application/downloads/downloads.types"
 import { DownloadProvider, useEnqueueDownload } from "./download-provider"
 const {
