@@ -8,9 +8,9 @@ type ProxiedImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
 }
 
 const imagePlaceholderSrc =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%23101b2a'/%3E%3C/svg%3E"
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3C/svg%3E"
 
-export function ProxiedImage({ src, alt, onError, ...props }: ProxiedImageProps) {
+export function ProxiedImage({ src, alt, onError, onLoad, ...props }: ProxiedImageProps) {
   const [resolvedSrc, setResolvedSrc] = useState(imagePlaceholderSrc)
   const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading")
 
@@ -25,7 +25,6 @@ export function ProxiedImage({ src, alt, onError, ...props }: ProxiedImageProps)
         objectUrl = nextObjectUrl
         if (isActive) {
           setResolvedSrc(nextObjectUrl)
-          setLoadState("loaded")
         } else {
           URL.revokeObjectURL(nextObjectUrl)
         }
@@ -55,12 +54,22 @@ export function ProxiedImage({ src, alt, onError, ...props }: ProxiedImageProps)
   }
 
   return (
-    <img
-      {...props}
-      alt={alt}
-      data-load-state={loadState}
-      onError={handleImageError}
-      src={resolvedSrc}
-    />
+    <>
+      <img
+        {...props}
+        alt={alt}
+        data-load-state={loadState}
+        onLoad={(event) => {
+          if (resolvedSrc === imagePlaceholderSrc) return
+          setLoadState("loaded")
+          onLoad?.(event)
+        }}
+        onError={handleImageError}
+        src={resolvedSrc}
+      />
+      {loadState === "error" && (
+        <span className="absolute inset-0 grid place-items-center text-xs">Image unavailable</span>
+      )}
+    </>
   )
 }
